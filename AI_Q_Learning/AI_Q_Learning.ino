@@ -329,7 +329,7 @@ void gameOverScreen(){
 void debugMenu(){
  if(millis() - lastSerialTime >= 1000){
  Serial.println(positionX);
- Serial.println(ballColidedWithPlatform0);
+ // не закінчив //  Serial.println(getState(Q[bx*px*by*1][2]));
  Serial.println(ballColidedWithPlatform1);
  Serial.println(complexity);
  Serial.println(millis() - lastMTime); 
