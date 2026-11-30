@@ -3,6 +3,15 @@
 #include <Adafruit_SSD1306.h>
 #include <Preferences.h>
 
+//******************************************************************************************************
+// AI relevant
+int buttonState_AI = 0; // для повороту кнопки: -1 ліворуч, 1 праворуч, 0 нічого
+
+
+
+//******************************************************************************************************
+// game relevant
+
 
 #define screenW 128
 #define screenH 64
@@ -45,6 +54,7 @@ unsigned long lastMTime = 0;
 
 Adafruit_SSD1306 display(screenW, screenH, &Wire, -1);
 Preferences prefs;
+//******************************************************************************************************
 
 
 
@@ -64,13 +74,9 @@ void OLEDsetup(){
 }
 
 void loop() {
- platformPhisik();
- ballPhisik();
- colisionPhisik();
+ phisik();
  display.clearDisplay();
- platformRender();
- ballRender();
- roofRender();
+ render();
  pointCounts();
  bestScore();
  dificulty();
@@ -80,12 +86,24 @@ void loop() {
  
 }
 
+void phisik(){
+ platformPhisik();
+ ballPhisik();
+ colisionPhisik();
+}
+
+void render(){
+platformRender();
+ ballRender();
+ roofRender();
+}
+
 void platformPhisik(){
- if(digitalRead(lButton) == LOW && positionX > platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
+ if((digitalRead(lButton) == LOW || buttonState_AI == -1) && positionX > platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
  positionX = positionX - platformVelocity;
  lastButtonPressedTime = millis(); 
  }
- if(digitalRead(rButton) == LOW && positionX < 128 - platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
+ if((digitalRead(rButton) == LOW || buttonState_AI == 1) && positionX < 128 - platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
  positionX = positionX + platformVelocity;
  lastButtonPressedTime = millis();
  }
