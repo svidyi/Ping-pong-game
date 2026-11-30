@@ -1,0 +1,283 @@
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <Preferences.h>
+
+
+#define screenW 128
+#define screenH 64
+
+const int lButton = 26;
+const int rButton = 25;
+const int buzzerPin = 18;
+int positionX = 64; //координати центру платформи
+int delayTime0 = 5; // частота руху платформи
+int delayTime1 = 50; // частота руху мяча
+int platformVelocity = 3; //швидкість платформи // правильна 2
+int platformX0 = 0; //координати лівого верхнього кута платформи
+int platformY0 = 60;
+int platformW = 32; //довжина і ширина платформи // правильна 32 
+int platformH = 4;
+int ballR = 3; //радіус мяча
+int ballX0 = 64; //координати центру мяча
+int ballY0 = 24;
+int ballXVel = 2; //швидкість руху мяча по X i Y
+int ballYVel = 3; // правильна 2
+int ballVectorY = 1; // напрямок руху мячу 1, вниз -1 вгору
+int ballVectorX = 0; //поки ?
+int roofY0 = 16; //координати стелі
+int roofX0 = 0;
+int maxA = 3; // максимальний можливий нахил мяча 
+int pointCount = 0;
+int ballColidedWithPlatform0 = 0; //для нарахування очок
+int ballColidedWithPlatform1 = 0; //для перевірки чи не програв тиб можливо це можна було зробити інакше но мені лень перероблять :)
+int complexity = 1; // складінсть гри
+int levelUP2 = 10; // кількість балів які треба набрати щоб підняти рівень
+int levelUP3 = 20;
+int levelUP4 = 30;
+int buzzerOn = 0;
+
+unsigned long lastSerialTime = 0;
+unsigned long lastButtonPressedTime = 0;
+unsigned long lastBalltime = 0;
+unsigned long lastPointTime = 0;
+unsigned long lastMTime = 0;
+
+Adafruit_SSD1306 display(screenW, screenH, &Wire, -1);
+Preferences prefs;
+
+
+
+void setup() {
+ Wire.begin(21, 22);
+ Serial.begin(115200);
+ pinMode(lButton, INPUT_PULLUP);
+ pinMode(rButton, INPUT_PULLUP);
+ OLEDsetup();
+ prefs.begin("bestScore", false); // створую найкращий рахунок
+}
+
+void OLEDsetup(){
+ display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+ display.clearDisplay();
+ display.display();
+}
+
+void loop() {
+ platformPhisik();
+ ballPhisik();
+ colisionPhisik();
+ display.clearDisplay();
+ platformRender();
+ ballRender();
+ roofRender();
+ pointCounts();
+ bestScore();
+ dificulty();
+ gameOverScreen();
+ debugMenu();
+ display.display();
+ 
+}
+
+void platformPhisik(){
+ if(digitalRead(lButton) == LOW && positionX > platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
+ positionX = positionX - platformVelocity;
+ lastButtonPressedTime = millis(); 
+ }
+ if(digitalRead(rButton) == LOW && positionX < 128 - platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
+ positionX = positionX + platformVelocity;
+ lastButtonPressedTime = millis();
+ }
+ platformX0 = positionX - platformW / 2;
+}
+
+void ballPhisik(){
+ if(millis() - lastBalltime >= delayTime1){
+ lastBalltime = millis();
+ ballY0 = ballY0 + ballVectorY * ballYVel; //руг мяча по осі у 
+ ballX0 = ballX0 + ballVectorX * ballXVel; //руг мяча по осі x
+ }
+}
+
+void colisionPhisik(){
+ if(ballY0 >= platformY0){ // перевіряє чи торкнувся мяч дна, змінює його у вектор, пізніше треба додати перевірку чи торкнувся платформи 
+ ballVectorY = -1;
+ ballVectorX = random(-maxA, maxA);
+ if(ballX0 >= platformX0 && ballX0 <= platformX0 + platformW){
+ ballColidedWithPlatform0 = 1;
+ ballColidedWithPlatform1 = 0;
+ buzzerOn = 1;
+ lastMTime = millis();
+ 
+ } else {
+ ballColidedWithPlatform1 = 1;
+ ballColidedWithPlatform0 = 0;
+ }
+ 
+ }
+ if(ballY0 <= roofY0){ // перевіряє чи торкнувся мяч стелі, змінює його у вектор
+ ballVectorY = 1;
+ ballVectorX = random(-maxA, maxA);
+ }
+ if(ballX0 <= 0){ //відбиває мяч від стінки
+ ballVectorX = random(1, maxA);
+ }
+ if(ballX0 >= 128){ //відбиває мяч від стінки
+ ballVectorX = random(-maxA, -1);
+ }
+ buzzerOn0();
+}
+
+void buzzerOn0(){
+ if (millis() - lastMTime >= 50) {
+ buzzerOn = 0; 
+ }
+ if (buzzerOn == 1) {
+ tone(buzzerPin, 1000);
+ } else {
+ noTone(buzzerPin);
+ }
+}
+
+void platformRender(){
+ display.fillRect(platformX0, platformY0, platformW, platformH, 1);
+}
+
+void ballRender(){
+ display.fillCircle(ballX0, ballY0, ballR, 1);
+}
+
+void roofRender(){
+ display.fillRect(roofX0, roofY0, 128, 1, 1);
+}
+
+void pointCounts(){
+ if(ballColidedWithPlatform0 == 1 && millis() - lastPointTime >= 100){
+ pointCount = pointCount + complexity;
+ ballColidedWithPlatform0 = 0;
+ lastPointTime = millis();
+ } else {
+ ballColidedWithPlatform0 = 0;
+ } 
+ display.setCursor(0, 0);
+ display.setTextSize(1);
+ display.setTextColor(SSD1306_WHITE);
+ display.println("Points:" + String(pointCount));
+ 
+}
+
+void bestScore(){
+ if(prefs.getInt("bestScore") < pointCount){
+ prefs.putInt("bestScore", pointCount);
+ }
+ 
+ display.setCursor(64, 0);
+ display.setTextSize(1);
+ display.setTextColor(SSD1306_WHITE);
+ display.println("BestS:" + String(prefs.getInt("bestScore")));
+ 
+}
+
+void dificulty(){
+ if(pointCount < levelUP2){
+ complexity = 1;
+ }
+ if(pointCount >= levelUP2 && pointCount < levelUP3){ 
+ if(pointCount == levelUP2){ 
+ while(complexity == 1){
+ display.println("It won't be so easy");
+ display.display();
+ delay(3000);
+ display.fillRect(0, 9, 128, 8, 0);
+ complexity = 2;
+ }
+ }
+ display.setCursor(0, 9);
+ display.setTextSize(1);
+ display.setTextColor(SSD1306_WHITE);
+ display.print("Dificulty: ");
+ display.println("Normal");
+ complexity = 2;
+ }
+ if(pointCount >= levelUP3 && pointCount < levelUP4){
+ display.setCursor(0, 9);
+ display.setTextSize(1);
+ display.setTextColor(SSD1306_WHITE);
+ display.print("Dificulty: ");
+ display.println("Hard"); 
+ complexity = 3; 
+ }
+ if(pointCount >= levelUP4){
+ display.setCursor(0, 9);
+ display.setTextSize(1);
+ display.setTextColor(SSD1306_WHITE);
+ display.print("Dificulty: ");
+ display.println("Extra Hell"); 
+ complexity = 4; 
+ }
+ complexitySetup();
+}
+
+void complexitySetup(){
+ if(complexity == 1){
+ ballXVel = 2; 
+ ballYVel = 2;
+ platformW = 32;
+ maxA = 3;
+ platformVelocity = 4;
+ }
+ if(complexity == 2){
+ ballXVel = 3; 
+ ballYVel = 3;
+ platformW = 32;
+ maxA = 3;
+ platformVelocity = 4;
+ }
+ if(complexity == 3){
+ ballXVel = 3; 
+ ballYVel = 3;
+ platformW = 16;
+ maxA = 3;
+ platformVelocity = 4;
+ }
+ if(complexity == 4){
+ ballXVel = 4; 
+ ballYVel = 4;
+ platformW = 8;
+ maxA = 3;
+ platformVelocity = 6;
+ }
+}
+
+void gameOverScreen(){
+ if(ballColidedWithPlatform1 == 1){
+ while(1){
+ display.clearDisplay();
+ display.setCursor(0, 0);
+ display.setTextSize(2);
+ display.setTextColor(SSD1306_WHITE);
+ display.println(" Game Over");
+ display.println("Points:" + String(pointCount));
+ display.println("BestS:" + String(prefs.getInt("bestScore")));
+ display.setTextSize(1);
+ display.println("To restart press both buttons");
+ display.display();
+ if(digitalRead(lButton) == LOW && digitalRead(rButton) == LOW && ballColidedWithPlatform1 == 1){
+ delay(250);
+ ESP.restart();
+ }
+ }
+ }
+}
+
+void debugMenu(){
+ if(millis() - lastSerialTime >= 1000){
+ Serial.println(positionX);
+ Serial.println(ballColidedWithPlatform0);
+ Serial.println(ballColidedWithPlatform1);
+ Serial.println(complexity);
+ Serial.println(millis() - lastMTime); 
+ lastSerialTime = millis();
+ }
+}
