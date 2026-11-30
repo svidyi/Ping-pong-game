@@ -56,7 +56,7 @@ Adafruit_SSD1306 display(screenW, screenH, &Wire, -1);
 Preferences prefs;
 //******************************************************************************************************
 
-
+ 
 
 void setup() {
  Wire.begin(21, 22);
