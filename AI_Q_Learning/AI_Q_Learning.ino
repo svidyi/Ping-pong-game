@@ -6,8 +6,16 @@
 //******************************************************************************************************
 // AI relevant
 int buttonState_AI = 0; // для повороту кнопки: -1 ліворуч, 1 праворуч, 0 нічого
-
-
+const int bx0 = 8;  //просто задав розміри для матриці маштаб 16/1
+const int px0 = 8;
+const int by0 = 3;
+const int numL0 = 4;
+int bx = 4;  // координати 16/1
+int px = 4;
+int by = 2;
+float Q[bx0*px0*by0*numL0][3];
+bool isStart = 1;   // просто треба для завантаження збереження з qMatrix після ребуту
+float carrots = 0;
 
 //******************************************************************************************************
 // game relevant
@@ -64,7 +72,7 @@ void setup() {
  pinMode(lButton, INPUT_PULLUP);
  pinMode(rButton, INPUT_PULLUP);
  OLEDsetup();
- prefs.begin("bestScore", false); // створую найкращий рахунок
+ prefs.begin("pingpong", false); // створую папку для зберігання
 }
 
 void OLEDsetup(){
@@ -74,28 +82,57 @@ void OLEDsetup(){
 }
 
 void loop() {
- phisik();
- display.clearDisplay();
- render();
- pointCounts();
- bestScore();
- dificulty();
- gameOverScreen();
- debugMenu();
- display.display();
+  AI();
+  phisik();
+  display.clearDisplay();
+  render();
+  gameUI();
+  debugMenu();
+  display.display();
  
 }
 
+void AI(){
+  uploadSave_AI();
+  decision_AI();
+  autoSave_AI();
+}
+
+void uploadSave_AI(){
+  if(isStart == 1){
+     prefs.getBytes("qMatrix", Q, sizeof(Q));
+    isStart = 0;
+  }
+}
+
+void decision_AI(){
+
+}
+
+void autoSave_AI(){
+  if(prefs.getFloat("carrots", 0) < carrots){
+    prefs.putFloat("carrots", carrots);
+    prefs.putBytes("qMatrix", Q, sizeof(Q));
+  }
+}
+
 void phisik(){
- platformPhisik();
- ballPhisik();
- colisionPhisik();
+  platformPhisik();
+  ballPhisik();
+  colisionPhisik();
 }
 
 void render(){
-platformRender();
- ballRender();
- roofRender();
+  platformRender();
+  ballRender();
+  roofRender();
+}
+
+void gameUI(){
+  pointCounts();
+  bestScore();
+  dificulty();
+  gameOverScreen();
 }
 
 void platformPhisik(){
