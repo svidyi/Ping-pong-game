@@ -16,9 +16,9 @@ int by = 2;
 float Q[bx0][px0][by0][numL0][3];
 bool isStart = 1;   // просто треба для завантаження збереження з qMatrix після ребуту
 float carrots = 0;
-float alpha =
-float gamma =
-float imR =
+float alpha = 0.5;
+float gammaVal = 0.5;
+float imR = 0;
 int numL = 1;
 int bestAction = 0;
 
@@ -88,10 +88,15 @@ void OLEDsetup(){
 
 void loop() {
   AI();
+  Serial.println("Dbug1");
   phisik();
+  Serial.println("Dbug2");
   display.clearDisplay();
+  Serial.println("Dbug3");
   render();
+  Serial.println("Dbug4");
   gameUI();
+  Serial.println("Dbug5");
   debugMenu();
   display.display();
  
@@ -111,20 +116,41 @@ void uploadSave_AI(){
 }
 
 void decision_AI(){
-  Q[bx][px][by][numL][bestAction] += alpha * (imR + gamma * maxQ - Q[bx][px][by][numL][bestAction]);
+  
+  int oldBx = bx;
+  int oldPx = px;
+  int oldBy = by;
+  int oldNumL = numL;
 
   bx = constrain(ballX0 / 16, 0, bx0 - 1);
-  px = constrain(platformX0 / 16, 0, px0 - 1);
+  px = constrain(positionX / 16, 0, px0 - 1);
   by = constrain((ballY0 - roofY0) / 16, 0, by0 - 1);
   numL = constrain(complexity - 1, 0, numL0 - 1);
+  
   float q0 = Q[bx][px][by][numL][0];
   float q1 = Q[bx][px][by][numL][1];
   float q2 = Q[bx][px][by][numL][2]; 
   float maxQ = max(q0, max(q1, q2));
-  while (Q[bx][px][by][numL][bestAction] < maxQ){
+
+  Q[oldBx][oldPx][oldBy][oldNumL][bestAction] += alpha * (imR + gammaVal * maxQ - Q[oldBx][oldPx][oldBy][oldNumL][bestAction]);
+
+  int perC = random(0, 100); 
+  if(perC <= 15){
     bestAction = random(0, 3);
+  } else {
+    bestAction = random(0, 3);
+    if(q0 >= q1 && q0 >= q2){
+      bestAction = 0;
+    }else if(q1 >= q0 && q1 >= q2){
+      bestAction = 1;
+    } else {
+      bestAction = 2;
+    }
   }
-  
+
+
+  imR = 0;
+  buttonState_AI = bestAction;
 }
 
 void autoSave_AI(){
@@ -180,12 +206,13 @@ void colisionPhisik(){
  if(ballX0 >= platformX0 && ballX0 <= platformX0 + platformW){
  ballColidedWithPlatform0 = 1;
  ballColidedWithPlatform1 = 0;
- buzzerOn = 1;
+ imR = 10;
  lastMTime = millis();
  
  } else {
  ballColidedWithPlatform1 = 1;
  ballColidedWithPlatform0 = 0;
+ imR = -10;
  }
  
  }
@@ -199,19 +226,10 @@ void colisionPhisik(){
  if(ballX0 >= 128){ //відбиває мяч від стінки
  ballVectorX = random(-maxA, -1);
  }
- buzzerOn0();
+
 }
 
-void buzzerOn0(){
- if (millis() - lastMTime >= 50) {
- buzzerOn = 0; 
- }
- if (buzzerOn == 1) {
- tone(buzzerPin, 1000);
- } else {
- noTone(buzzerPin);
- }
-}
+
 
 void platformRender(){
  display.fillRect(platformX0, platformY0, platformW, platformH, 1);
@@ -325,7 +343,6 @@ void complexitySetup(){
 
 void gameOverScreen(){
  if(ballColidedWithPlatform1 == 1){
- while(1){
  display.clearDisplay();
  display.setCursor(0, 0);
  display.setTextSize(2);
@@ -336,12 +353,18 @@ void gameOverScreen(){
  display.setTextSize(1);
  display.println("To restart press both buttons");
  display.display();
- if(digitalRead(lButton) == LOW && digitalRead(rButton) == LOW && ballColidedWithPlatform1 == 1){
- delay(250);
- ESP.restart();
+ delay(100);
+ reset();
  }
- }
- }
+}
+
+void reset(){
+  display.clearDisplay();
+  ballX0 = 64;
+  ballY0 = 24;
+  positionX = 64;
+  pointCount = 0;
+  ballColidedWithPlatform1 = 0;
 }
 
 void debugMenu(){
