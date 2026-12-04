@@ -5,7 +5,7 @@
 
 //******************************************************************************************************
 // AI relevant
-int buttonState_AI = 0; // для повороту кнопки: -1 ліворуч, 1 праворуч, 0 нічого
+int buttonState_AI = 0; // для повороту кнопки: 1 ліворуч, 2 праворуч, 0 нічого
 const int bx0 = 8;  //просто задав розміри для матриці маштаб 16/1
 const int px0 = 8;
 const int by0 = 3;
@@ -13,9 +13,14 @@ const int numL0 = 4;
 int bx = 4;  // координати 16/1
 int px = 4;
 int by = 2;
-float Q[bx0*px0*by0*numL0][3];
+float Q[bx0][px0][by0][numL0][3];
 bool isStart = 1;   // просто треба для завантаження збереження з qMatrix після ребуту
 float carrots = 0;
+float alpha =
+float gamma =
+float imR =
+int numL = 1;
+int bestAction = 0;
 
 //******************************************************************************************************
 // game relevant
@@ -106,7 +111,20 @@ void uploadSave_AI(){
 }
 
 void decision_AI(){
+  Q[bx][px][by][numL][bestAction] += alpha * (imR + gamma * maxQ - Q[bx][px][by][numL][bestAction]);
 
+  bx = constrain(ballX0 / 16, 0, bx0 - 1);
+  px = constrain(platformX0 / 16, 0, px0 - 1);
+  by = constrain((ballY0 - roofY0) / 16, 0, by0 - 1);
+  numL = constrain(complexity - 1, 0, numL0 - 1);
+  float q0 = Q[bx][px][by][numL][0];
+  float q1 = Q[bx][px][by][numL][1];
+  float q2 = Q[bx][px][by][numL][2]; 
+  float maxQ = max(q0, max(q1, q2));
+  while (Q[bx][px][by][numL][bestAction] < maxQ){
+    bestAction = random(0, 3);
+  }
+  
 }
 
 void autoSave_AI(){
@@ -136,11 +154,11 @@ void gameUI(){
 }
 
 void platformPhisik(){
- if((digitalRead(lButton) == LOW || buttonState_AI == -1) && positionX > platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
+ if((digitalRead(lButton) == LOW || buttonState_AI == 1) && positionX > platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
  positionX = positionX - platformVelocity;
  lastButtonPressedTime = millis(); 
  }
- if((digitalRead(rButton) == LOW || buttonState_AI == 1) && positionX < 128 - platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
+ if((digitalRead(rButton) == LOW || buttonState_AI == 2) && positionX < 128 - platformW / 2 && millis() - lastButtonPressedTime >= delayTime0){
  positionX = positionX + platformVelocity;
  lastButtonPressedTime = millis();
  }
