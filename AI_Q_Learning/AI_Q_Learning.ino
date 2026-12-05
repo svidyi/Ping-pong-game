@@ -21,6 +21,10 @@ float gammaVal = 0.5;
 float imR = 0;
 int numL = 1;
 int bestAction = 0;
+int oldBx = bx;
+int oldPx = px;
+int oldBy = by;
+int oldNumL = numL;
 
 //******************************************************************************************************
 // game relevant
@@ -78,6 +82,7 @@ void setup() {
  pinMode(rButton, INPUT_PULLUP);
  OLEDsetup();
  prefs.begin("pingpong", false); // створую папку для зберігання
+  carrots = prefs.getBytes("qMatrix", Q, sizeof(Q));
 }
 
 void OLEDsetup(){
@@ -88,15 +93,10 @@ void OLEDsetup(){
 
 void loop() {
   AI();
-  Serial.println("Dbug1");
   phisik();
-  Serial.println("Dbug2");
   display.clearDisplay();
-  Serial.println("Dbug3");
   render();
-  Serial.println("Dbug4");
   gameUI();
-  Serial.println("Dbug5");
   debugMenu();
   display.display();
  
@@ -117,10 +117,10 @@ void uploadSave_AI(){
 
 void decision_AI(){
   
-  int oldBx = bx;
-  int oldPx = px;
-  int oldBy = by;
-  int oldNumL = numL;
+  oldBx = bx;
+  oldPx = px;
+  oldBy = by;
+  oldNumL = numL;
 
   bx = constrain(ballX0 / 16, 0, bx0 - 1);
   px = constrain(positionX / 16, 0, px0 - 1);
@@ -131,8 +131,10 @@ void decision_AI(){
   float q1 = Q[bx][px][by][numL][1];
   float q2 = Q[bx][px][by][numL][2]; 
   float maxQ = max(q0, max(q1, q2));
-
+   
   Q[oldBx][oldPx][oldBy][oldNumL][bestAction] += alpha * (imR + gammaVal * maxQ - Q[oldBx][oldPx][oldBy][oldNumL][bestAction]);
+ 
+  carrots += Q[oldBx][oldPx][oldBy][oldNumL][bestAction];
 
   int perC = random(0, 100); 
   if(perC <= 15){
@@ -154,10 +156,8 @@ void decision_AI(){
 }
 
 void autoSave_AI(){
-  if(prefs.getFloat("carrots", 0) < carrots){
     prefs.putFloat("carrots", carrots);
     prefs.putBytes("qMatrix", Q, sizeof(Q));
-  }
 }
 
 void phisik(){
@@ -367,18 +367,17 @@ void reset(){
   ballColidedWithPlatform1 = 0;
 }
 
-void debugMenu(){
- if(millis() - lastSerialTime >= 1000){
- Serial.println(positionX);
- // не закінчив //  Serial.println(getState(Q[bx*px*by*1][2]));
- Serial.println(ballColidedWithPlatform1);
- Serial.println(complexity);
- Serial.println(millis() - lastMTime); 
- lastSerialTime = millis();
- }
+void debugMenu() {
+  if (millis() - lastSerialTime >= 1000) {
+    Serial.print("Carrots: "); Serial.println(carrots);
+    Serial.print("Points: ");  Serial.println(pointCount);
+    Serial.print("Q[Stay, Left, Right]: ");
+    Serial.print(Q[oldBx][oldPx][oldBy][oldNumL][0]); Serial.print(" | ");
+    Serial.print(Q[oldBx][oldPx][oldBy][oldNumL][1]); Serial.print(" | ");
+    Serial.println(Q[oldBx][oldPx][oldBy][oldNumL][2]);
+    lastSerialTime = millis();
+  }
 }
-
-
 
 
 
