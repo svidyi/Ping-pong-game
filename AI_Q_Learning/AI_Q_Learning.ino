@@ -22,8 +22,8 @@ int16_t Q1[bx0][px0][by0][numL0][vectorY0];   //left
 int16_t Q2[bx0][px0][by0][numL0][vectorY0];   //right
 bool isStart = 1;   // просто треба для завантаження збереження з qMatrix після ребуту
 float carrots = 0;
-float alpha = 0.5;
-float gammaVal = 0.5;
+float alpha = 0.2;
+float gammaVal = 0.95;
 float imR = 0;
 int numL = 1;
 int bestAction = 0;
@@ -82,6 +82,8 @@ unsigned long lastPointTime = 0;
 unsigned long lastSave = 0;
 unsigned long lastMTime = 0;
 unsigned long lastTickTime = 0;
+unsigned long gamesPlayed = 0;
+unsigned long totalPoints = 0;
 Adafruit_SSD1306 display(screenW, screenH, &Wire, -1);
 Preferences prefs;
 //******************************************************************************************************
@@ -89,16 +91,18 @@ Preferences prefs;
  
 
 void setup() {
- Wire.begin(21, 22);
- Serial.begin(115200);
- pinMode(lButton, INPUT_PULLUP);
- pinMode(rButton, INPUT_PULLUP);
- OLEDsetup();
- prefs.begin("pingpong", false); // створую папку для зберігання
- randomSeed(analogRead(34));
- prefs.getBytes("Q0", Q0, sizeof(Q0));
- prefs.getBytes("Q1", Q1, sizeof(Q1));
- prefs.getBytes("Q2", Q2, sizeof(Q2));
+  Wire.begin(21, 22);
+  Serial.begin(115200);
+  pinMode(lButton, INPUT_PULLUP);
+  pinMode(rButton, INPUT_PULLUP);
+  OLEDsetup();
+  prefs.begin("pingpong", false); // створую папку для зберігання
+  randomSeed(analogRead(34));
+  prefs.getBytes("Q0", Q0, sizeof(Q0));
+  prefs.getBytes("Q1", Q1, sizeof(Q1));
+  prefs.getBytes("Q2", Q2, sizeof(Q2));
+  gamesPlayed = prefs.getULong("gamesP", 0);
+  totalPoints = prefs.getULong("totalP", 0);
 }
 
 void OLEDsetup(){
@@ -109,7 +113,9 @@ void OLEDsetup(){
 
 void loop() {
   lastTickTime = millis();
-  AI();
+  if (millis() - lastButtonPressedTime >= delayTime0) {
+    AI();
+  }
   phisik();
   if(render_AI == 1){
       display.clearDisplay();
@@ -222,6 +228,8 @@ void autoSave_AI(){
     prefs.putBytes("Q0", Q0, sizeof(Q0));
     prefs.putBytes("Q1", Q1, sizeof(Q1));
     prefs.putBytes("Q2", Q2, sizeof(Q2));
+    prefs.putULong("gamesP", gamesPlayed);
+    prefs.putULong("totalP", totalPoints);
     lastSave = millis();
  }
 }
@@ -426,6 +434,8 @@ void complexitySetup(){
 void gameOverScreen(){
  if(ballColidedWithPlatform1 == 1){
   calculation_AI();
+  gamesPlayed ++;
+  totalPoints += pointCount;
   if(render_AI == 1){
     display.clearDisplay();
     display.setCursor(0, 0);
@@ -467,28 +477,26 @@ void debugMenu() {
 
   }
 }
-
-void serialCom() {
  
-  if (Serial.available() > 0) {            // Перевіряємо, чи прийшли дані, щоб не гальмувати гру
-    String incomingText = Serial.readStringUntil('\n');
-    incomingText.trim();                // Видаляє зайві символи переносу рядка \r
-    serialMenu(incomingText); 
-    Wipe_All_Memory(incomingText);
-    serialSetup(incomingText);
-    renderSetup(incomingText);
-    turboModeSetup(incomingText);
+void serialCom() {
+  serialRead();
+  if (incomingText != "") {
+    mainMenu();
+    Wipe_All_Memory();
+    serialSetup();
+    renderSetup();
+    turboModeSetup();
   }
 }
 
-void Wipe_All_Memory(String incomingText){
+void Wipe_All_Memory(){
   if (incomingText == "Wipe_All_Memory") {
       clearALLMemory();
       Serial.println("Memory_clear");
   } 
 }
 
-void serialSetup(String incomingText){
+void serialSetup(){
   if(incomingText == "serialSetupOFF") {
     serialSetup0 = 1;
     Serial.println("serialSetupOFF");
@@ -498,7 +506,7 @@ void serialSetup(String incomingText){
   }
 }
 
-void renderSetup(String incomingText){
+void renderSetup(){
   if(incomingText == "render0") {
     render_AI = 0;
     delay(10);
@@ -512,7 +520,7 @@ void renderSetup(String incomingText){
   }
 } 
 
-void turboModeSetup(String incomingText){
+void turboModeSetup(){
   if(incomingText == "turboON") {
     delayTime0 = 1;
     delayTime1 = delayTime0 * 10;
@@ -524,55 +532,74 @@ void turboModeSetup(String incomingText){
   }
 }
 
-void serialMenu(String incomingText){
-  if(incomingText == "OpenMenu") {
-    int menuOpened1 = 1;
+void printMainMenu() {
+  Serial.println("--------------------Main Menu--------------------");
+  Serial.println("- To open Statistic, in the terminal print 'S1'");
+  Serial.println("- To open Settings, in the terminal print 'S2'");
+  Serial.println("- To Exit, in the terminal print 'Exit'");
+  Serial.println("------------------------------------------------");
+}
+
+void mainMenu() {
+  if (incomingText == "OpenMenu") {
     menuOpened = 1;
-    while(menuOpened == 1){
-      while(menuOpened1 == 1){
-        Serial.println("----------Serial Menu----------");
-        Serial.println("- To open Statistic, in the terminal print 'S1'");
-        Serial.println("- To open Setings, in the terminal print 'S2'");
-        Serial.println("- To open Exit, in the terminal print 'Exit'");
-        menuOpened1 = 0;
+    printMainMenu();
+
+    while (menuOpened > 0) {
+      serialRead();
+      if (incomingText != "") {
+        if (menuOpened == 1) {
+          statSetup();
+          setSetup();
+          exitMenu();
+        } else if (menuOpened == 2) {
+          backToMain();
+          exitMenu();
+        } else if (menuOpened == 3) {
+          Wipe_All_Memory();
+          serialSetup();
+          renderSetup();
+          turboModeSetup();
+          backToMain();
+          exitMenu();
+        }
       }
-      statSetup(incomingText);
-      setSetup(incomingText);
-      exitMenu(incomingText);
     }
   }
 }
 
-void statSetup(String incomingText){
-  if(incomingText == "S1") {
-    while(menuOpened == 1){
-      int menuOpened1 = 1;
-      while(menuOpened1 == 1){
-        Serial.println("----------Statistic Menu----------");
-        Serial.println("- To open Exit, in the terminal print 'Exit'");
-        menuOpened1 = 0;
-      }
-      exitMenu(incomingText);
-    }
-  }  
+void statSetup() {
+  if (incomingText == "S1") {
+    menuOpened = 2;
+    Serial.println("-----------------Statistic Menu-----------------");
+    Serial.println("- Best Score: " + String(prefs.getInt("bestScore")));
+    Serial.println("- Games Played: " + String(gamesPlayed));
+    Serial.println("- Total Points: " + String(totalPoints));
+    Serial.println("- Print 'Back' to return or 'Exit' to close");
+    Serial.println("-------------------------------------------------");
+  }
 }
 
-void setSetup(String incomingText){
-  if(incomingText == "S2") {
-    while(menuOpened == 1){
-      int menuOpened1 = 1;
-      while(menuOpened1 == 1){
-      Serial.println("- To open Exit, in the terminal print 'Exit'");
-      menuOpened1 = 0;
-      }
-      exitMenu(incomingText);
-    }
-  }  
+void setSetup() {
+  if (incomingText == "S2") {
+    menuOpened = 3;
+    Serial.println("---------------------Settings Menu------------------");
+    Serial.println("- Commands: turboON, turboOFF, render0, render1, serialSetupON, serialSetupOFF, Wipe_All_Memory");
+    Serial.println("- Print 'Back' to return or 'Exit' to close");
+    Serial.println("----------------------------------------------------");
+  }
 }
 
-void exitMenu(String incomingText){
+void exitMenu(){
   if(incomingText == "Exit") {
     menuOpened = 0;
+  }
+}
+
+void backToMain() {
+  if (incomingText == "Back") {
+    menuOpened = 1;
+    printMainMenu();
   }
 }
 
@@ -592,5 +619,7 @@ void clearALLMemory(){
   memset(Q0, 0, sizeof(Q0)); //  Обнуляємо масиви в оперативній пам'яті
   memset(Q1, 0, sizeof(Q1));
   memset(Q2, 0, sizeof(Q2));
+  gamesPlayed = 0;
+  totalPoints = 0;
 }
 
