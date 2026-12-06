@@ -2,6 +2,7 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <Preferences.h>
+#include <nvs_flash.h>
 
 //******************************************************************************************************
 // AI relevant
@@ -31,6 +32,7 @@ int oldPx = px;
 int oldBy = by;
 int oldNumL = numL;
 int serialSetup0 = 0;
+int lenght0;
 
 //******************************************************************************************************
 // game relevant
@@ -73,6 +75,7 @@ unsigned long lastSerialTime = 0;
 unsigned long lastButtonPressedTime = 0;
 unsigned long lastBalltime = 0;
 unsigned long lastPointTime = 0;
+unsigned long lastSave = 0;
 unsigned long lastMTime = 0;
 
 Adafruit_SSD1306 display(screenW, screenH, &Wire, -1);
@@ -88,7 +91,9 @@ void setup() {
  pinMode(rButton, INPUT_PULLUP);
  OLEDsetup();
  prefs.begin("pingpong", false); // створую папку для зберігання
-
+ prefs.getBytes("Q0", Q0, sizeof(Q0));
+ prefs.getBytes("Q1", Q1, sizeof(Q1));
+ prefs.getBytes("Q2", Q2, sizeof(Q2));
 }
 
 void OLEDsetup(){
@@ -104,6 +109,7 @@ void loop() {
   render();
   gameUI();
   debugMenu();
+  serialCom();
   display.display();
  
 }
@@ -136,13 +142,10 @@ void calculation_AI(){
 
   if(buttonState_AI == 0){
     Q0[bx][px][by][numL][vectorY] += alpha * (imR + gammaVal * maxNextQ - Q0[bx][px][by][numL][vectorY]);
-    prefs.putBytes("Q0", Q0, sizeof(Q0));
   } else if(buttonState_AI == 1) {
     Q1[bx][px][by][numL][vectorY] += alpha * (imR + gammaVal * maxNextQ - Q1[bx][px][by][numL][vectorY]);
-    prefs.putBytes("Q1", Q1, sizeof(Q1));
   } else {
     Q2[bx][px][by][numL][vectorY] += alpha * (imR + gammaVal * maxNextQ - Q2[bx][px][by][numL][vectorY]);
-    prefs.putBytes("Q2", Q2, sizeof(Q2));
   }
   imR = 0;
 }
@@ -199,9 +202,12 @@ void decision_AI(){
 }
 
 void autoSave_AI(){
-  if(ballY0 >= platformY0){
-  
-  }
+ if(millis() - lastSave >= 60000){
+    prefs.putBytes("Q0", Q0, sizeof(Q0));
+    prefs.putBytes("Q1", Q1, sizeof(Q1));
+    prefs.putBytes("Q2", Q2, sizeof(Q2));
+    lastSave = millis();
+ }
 }
 
 
@@ -257,7 +263,7 @@ void colisionPhisik(){
  } else {
  ballColidedWithPlatform1 = 1;
  ballColidedWithPlatform0 = 0;
- imR = -1000;
+ imRCalculation();
  }
  
  }
@@ -274,6 +280,10 @@ void colisionPhisik(){
 
 }
 
+void  imRCalculation(){
+  lenght0 =  px - bx;
+  if{}
+}
 
 
 void platformRender(){
@@ -321,7 +331,7 @@ void dificulty(){
  }
  if(pointCount >= levelUP2 && pointCount < levelUP3){ 
  if(pointCount == levelUP2){ 
- while(complexity == 1){
+ if (complexity == 1){
  display.println("It won't be so easy");
  display.display();
  delay(3000);
@@ -415,11 +425,40 @@ void reset(){
 
 void debugMenu() {
   if (millis() - lastSerialTime >= 1000) {
+    Serial.println(Q0[bx][px][by][numL][vectorY]);
+    Serial.println(Q1[bx][px][by][numL][vectorY]);
+    Serial.println(Q2[bx][px][by][numL][vectorY]);
     lastSerialTime = millis();
   }
 }
 
+void serialCom() {
+ 
+  if (Serial.available() > 0) {            // Перевіряємо, чи прийшли дані, щоб не гальмувати гру
+    String incomingText = Serial.readStringUntil('\n');
+    incomingText.trim();                // Видаляє зайві символи переносу рядка \r 
+    if (incomingText == "Wipe_All_Memory") {
+      clearALLMemory();
+      Serial.println("Memory_clear");
+    } else if(incomingText == "serialSetup1") {
+      serialSetup0 = 1;
+      Serial.println("serialSetup1");
+    } else if(incomingText == "serialSetup0") {
+      serialSetup0 = 0;
+      Serial.println("serialSetup0");
+    }
+  }
+}
 
+void clearALLMemory(){
+  prefs.end();         
+  nvs_flash_erase();
+  nvs_flash_init();     // Ініціалізуємо чистий NVS знову
+  prefs.begin("pingpong", false); 
+  memset(Q0, 0, sizeof(Q0)); //  Обнуляємо масиви в оперативній пам'яті
+  memset(Q1, 0, sizeof(Q1));
+  memset(Q2, 0, sizeof(Q2));
+}
 
 
 
