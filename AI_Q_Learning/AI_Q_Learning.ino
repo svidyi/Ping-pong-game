@@ -109,12 +109,16 @@ void loop() {
   lastTickTime = millis();
   AI();
   phisik();
-  display.clearDisplay();
+  if(render_AI == 1){
+      display.clearDisplay();
+  }
   render();
   gameUI();
   debugMenu();
   serialCom();
-  display.display();
+  if(render_AI == 1){
+    display.display();
+  }
   timeOfTick = millis() - lastTickTime;
 }
 
@@ -466,24 +470,56 @@ void serialCom() {
   if (Serial.available() > 0) {            // Перевіряємо, чи прийшли дані, щоб не гальмувати гру
     String incomingText = Serial.readStringUntil('\n');
     incomingText.trim();                // Видаляє зайві символи переносу рядка \r 
-    if (incomingText == "Wipe_All_Memory") {
-      clearALLMemory();
-      Serial.println("Memory_clear");
-    } else if(incomingText == "serialSetup1") {
-      serialSetup0 = 1;
-      Serial.println("serialSetup1");
-    } else if(incomingText == "serialSetup0") {
-      serialSetup0 = 0;
-      Serial.println("serialSetup0");
-    } else if(incomingText == "render0") {
-      render_AI = 0;
-      Serial.println("render0");
-    } else if(incomingText == "render1") {
-      render_AI = 1;
-      Serial.println("render1");
-    }
+    Wipe_All_Memory(incomingText);
+    serialSetup(incomingText);
+    renderSetup(incomingText);
+    turboModeSetup(incomingText);
   }
 }
+
+void Wipe_All_Memory(String incomingText){
+  if (incomingText == "Wipe_All_Memory") {
+      clearALLMemory();
+      Serial.println("Memory_clear");
+  } 
+}
+
+void serialSetup(String incomingText){
+  if(incomingText == "serialSetupOFF") {
+    serialSetup0 = 1;
+    Serial.println("serialSetupOFF");
+  } else if(incomingText == "serialSetupON") {
+    serialSetup0 = 0;
+    Serial.println("serialSetupON");
+  }
+}
+
+void renderSetup(String incomingText){
+  if(incomingText == "render0") {
+    render_AI = 0;
+    delay(10);
+    display.clearDisplay();
+    display.display();
+    delay(10);
+    Serial.println("renderOFF");
+  } else if(incomingText == "render1") {
+    render_AI = 1;
+    Serial.println("renderON");
+  }
+} 
+
+void turboModeSetup(String incomingText){
+  if(incomingText == "turboON") {
+    delayTime0 = 1;
+    delayTime1 = delayTime0 * 10;
+    Serial.println("turboModeON");
+  } else if(incomingText == "turboOFF") {
+    delayTime0 = 5;
+    delayTime1 = delayTime0 * 10;
+    Serial.println("turboModeOFF");
+  }
+}
+
 
 void clearALLMemory(){
   prefs.end();         
@@ -495,11 +531,3 @@ void clearALLMemory(){
   memset(Q2, 0, sizeof(Q2));
 }
 
-
-
-//   to do list:
-//  кнопка вимекнення навчання ші 
-//  кнопка вимекнення екрану під час навчання
-//
-//
-//
