@@ -33,6 +33,8 @@ int oldBy = by;
 int oldNumL = numL;
 int serialSetup0 = 0;
 int lenght0;
+int timeOfTick = 0;
+int render_AI = 1;
 
 //******************************************************************************************************
 // game relevant
@@ -77,7 +79,7 @@ unsigned long lastBalltime = 0;
 unsigned long lastPointTime = 0;
 unsigned long lastSave = 0;
 unsigned long lastMTime = 0;
-
+unsigned long lastTickTime = 0;
 Adafruit_SSD1306 display(screenW, screenH, &Wire, -1);
 Preferences prefs;
 //******************************************************************************************************
@@ -91,6 +93,7 @@ void setup() {
  pinMode(rButton, INPUT_PULLUP);
  OLEDsetup();
  prefs.begin("pingpong", false); // створую папку для зберігання
+ randomSeed(analogRead(34));
  prefs.getBytes("Q0", Q0, sizeof(Q0));
  prefs.getBytes("Q1", Q1, sizeof(Q1));
  prefs.getBytes("Q2", Q2, sizeof(Q2));
@@ -103,6 +106,7 @@ void OLEDsetup(){
 }
 
 void loop() {
+  lastTickTime = millis();
   AI();
   phisik();
   display.clearDisplay();
@@ -111,7 +115,7 @@ void loop() {
   debugMenu();
   serialCom();
   display.display();
- 
+  timeOfTick = millis() - lastTickTime;
 }
 
 void AI(){
@@ -139,6 +143,12 @@ void calculation_AI(){
   int newQ1 = Q1[newBx][newPx][newBy][newNumL][newVectorY];
   int newQ2 = Q2[newBx][newPx][newBy][newNumL][newVectorY];
   float maxNextQ = max(newQ0, max(newQ1, newQ2));
+
+  if (abs(ballX0 - positionX) <= 2 && ballVectorY == 1 && imR == 0) {
+    imR = 10;
+  } else if (ballVectorY == 1 && imR == 0) {
+    imR = -2.0 - (8.0 * abs(ballX0 - positionX) / 128.0);
+  }
 
   if(buttonState_AI == 0){
     Q0[bx][px][by][numL][vectorY] += alpha * (imR + gammaVal * maxNextQ - Q0[bx][px][by][numL][vectorY]);
@@ -218,9 +228,11 @@ void phisik(){
 }
 
 void render(){
-  platformRender();
-  ballRender();
-  roofRender();
+  if(render_AI == 1){
+    platformRender();
+    ballRender();
+    roofRender();
+  }
 }
 
 void gameUI(){
@@ -281,10 +293,10 @@ void colisionPhisik(){
 }
 
 void  imRCalculation(){
-  lenght0 =  px - bx;
-  if{}
+  lenght0 = abs(ballX0 - positionX);
+  imR = -200.0 - (800.0 * lenght0 / 128.0); // якщо вони промахнулись і були в одному квадраті то -200
+  Serial.println(imR); 
 }
-
 
 void platformRender(){
  display.fillRect(platformX0, platformY0, platformW, platformH, 1);
@@ -299,70 +311,79 @@ void roofRender(){
 }
 
 void pointCounts(){
- if(ballColidedWithPlatform0 == 1 && millis() - lastPointTime >= 100){
- pointCount = pointCount + complexity;
- ballColidedWithPlatform0 = 0;
- lastPointTime = millis();
- } else {
- ballColidedWithPlatform0 = 0;
- } 
- display.setCursor(0, 0);
- display.setTextSize(1);
- display.setTextColor(SSD1306_WHITE);
- display.println("Points:" + String(pointCount));
- 
+  if(ballColidedWithPlatform0 == 1 && millis() - lastPointTime >= 100){
+    pointCount = pointCount + complexity;
+    ballColidedWithPlatform0 = 0;
+    lastPointTime = millis();
+  } else {
+    ballColidedWithPlatform0 = 0;
+  } 
+    if(render_AI == 1){
+    display.setCursor(0, 0);
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.println("Points:" + String(pointCount));
+  }
 }
 
 void bestScore(){
- if(prefs.getInt("bestScore") < pointCount){
- prefs.putInt("bestScore", pointCount);
- }
- 
- display.setCursor(64, 0);
- display.setTextSize(1);
- display.setTextColor(SSD1306_WHITE);
- display.println("BestS:" + String(prefs.getInt("bestScore")));
- 
+  if(prefs.getInt("bestScore") < pointCount){
+    prefs.putInt("bestScore", pointCount);
+  }
+  if(render_AI == 1){
+    display.setCursor(64, 0);
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.println("BestS:" + String(prefs.getInt("bestScore")));
+  }
 }
 
 void dificulty(){
- if(pointCount < levelUP2){
- complexity = 1;
- }
- if(pointCount >= levelUP2 && pointCount < levelUP3){ 
- if(pointCount == levelUP2){ 
- if (complexity == 1){
- display.println("It won't be so easy");
- display.display();
- delay(3000);
- display.fillRect(0, 9, 128, 8, 0);
- complexity = 2;
- }
- }
- display.setCursor(0, 9);
- display.setTextSize(1);
- display.setTextColor(SSD1306_WHITE);
- display.print("Dificulty: ");
- display.println("Normal");
- complexity = 2;
- }
- if(pointCount >= levelUP3 && pointCount < levelUP4){
- display.setCursor(0, 9);
- display.setTextSize(1);
- display.setTextColor(SSD1306_WHITE);
- display.print("Dificulty: ");
- display.println("Hard"); 
- complexity = 3; 
- }
- if(pointCount >= levelUP4){
- display.setCursor(0, 9);
- display.setTextSize(1);
- display.setTextColor(SSD1306_WHITE);
- display.print("Dificulty: ");
- display.println("Extra Hell"); 
- complexity = 4; 
- }
- complexitySetup();
+  if(pointCount < levelUP2){
+  complexity = 1;
+  }
+  if(pointCount >= levelUP2 && pointCount < levelUP3){ 
+  if(pointCount == levelUP2){ 
+    if (complexity == 1){
+      if(render_AI == 1){
+        display.println("It won't be so easy");
+        display.display();
+        delay(3000);
+        display.fillRect(0, 9, 128, 8, 0);
+      }
+      complexity = 2;
+    }
+  }
+  if(render_AI == 1){
+    display.setCursor(0, 9);
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.print("Dificulty: ");
+    display.println("Normal");
+  }
+  complexity = 2;
+  }
+  if(pointCount >= levelUP3 && pointCount < levelUP4){
+    if(render_AI == 1){
+      display.setCursor(0, 9);
+      display.setTextSize(1);
+      display.setTextColor(SSD1306_WHITE);
+      display.print("Dificulty: ");
+      display.println("Hard"); 
+    }
+    complexity = 3; 
+  }
+  if(pointCount >= levelUP4){
+    if(render_AI == 1){
+      display.setCursor(0, 9);
+      display.setTextSize(1);
+      display.setTextColor(SSD1306_WHITE);
+      display.print("Dificulty: ");
+      display.println("Extra Hell"); 
+    }
+    complexity = 4; 
+  }
+  complexitySetup();
 }
 
 void complexitySetup(){
@@ -399,17 +420,19 @@ void complexitySetup(){
 void gameOverScreen(){
  if(ballColidedWithPlatform1 == 1){
   calculation_AI();
-  display.clearDisplay();
-  display.setCursor(0, 0);
-  display.setTextSize(2);
-  display.setTextColor(SSD1306_WHITE);
-  display.println(" Game Over");
-  display.println("Points:" + String(pointCount));
-  display.println("BestS:" + String(prefs.getInt("bestScore")));
-  display.setTextSize(1);
-  display.println("To restart press both buttons");
-  display.display();
-  delay(100);
+  if(render_AI == 1){
+    display.clearDisplay();
+    display.setCursor(0, 0);
+    display.setTextSize(2);
+    display.setTextColor(SSD1306_WHITE);
+    display.println(" Game Over");
+    display.println("Points:" + String(pointCount));
+    display.println("BestS:" + String(prefs.getInt("bestScore")));
+    display.setTextSize(1);
+    display.println("To restart press both buttons");
+    display.display();
+    delay(50);
+  }
   reset();
  }
 }
@@ -428,7 +451,13 @@ void debugMenu() {
     Serial.println(Q0[bx][px][by][numL][vectorY]);
     Serial.println(Q1[bx][px][by][numL][vectorY]);
     Serial.println(Q2[bx][px][by][numL][vectorY]);
+    Serial.print(("imR:"));
+    Serial.println(imR);
+    Serial.print(("timeOfTick:"));
+    Serial.println(timeOfTick);
+
     lastSerialTime = millis();
+
   }
 }
 
@@ -446,6 +475,12 @@ void serialCom() {
     } else if(incomingText == "serialSetup0") {
       serialSetup0 = 0;
       Serial.println("serialSetup0");
+    } else if(incomingText == "render0") {
+      render_AI = 0;
+      Serial.println("render0");
+    } else if(incomingText == "render1") {
+      render_AI = 1;
+      Serial.println("render1");
     }
   }
 }
