@@ -6,14 +6,19 @@
 //******************************************************************************************************
 // AI relevant
 int buttonState_AI = 0; // для повороту кнопки: 1 ліворуч, 2 праворуч, 0 нічого
+int bx = 4;  // координати 16/1
+int px = 4;
+int by = 2;
 const int bx0 = 8;  //просто задав розміри для матриці маштаб 16/1
 const int px0 = 8;
 const int by0 = 3;
 const int numL0 = 4;
-int bx = 4;  // координати 16/1
-int px = 4;
-int by = 2;
-float Q[bx0][px0][by0][numL0][3];
+int vectorY = 1;
+int newVectorY =1;
+const int vectorY0 = 2;
+int16_t Q0[bx0][px0][by0][numL0][vectorY0];   //afk
+int16_t Q1[bx0][px0][by0][numL0][vectorY0];   //left
+int16_t Q2[bx0][px0][by0][numL0][vectorY0];   //right
 bool isStart = 1;   // просто треба для завантаження збереження з qMatrix після ребуту
 float carrots = 0;
 float alpha = 0.5;
@@ -25,6 +30,7 @@ int oldBx = bx;
 int oldPx = px;
 int oldBy = by;
 int oldNumL = numL;
+int serialSetup0 = 0;
 
 //******************************************************************************************************
 // game relevant
@@ -49,7 +55,7 @@ int ballX0 = 64; //координати центру мяча
 int ballY0 = 24;
 int ballXVel = 2; //швидкість руху мяча по X i Y
 int ballYVel = 3; // правильна 2
-int ballVectorY = 1; // напрямок руху мячу 1, вниз -1 вгору
+int ballVectorY = 1; // напрямок руху мячу 1 вниз, -1 вгору
 int ballVectorX = 0; //поки ?
 int roofY0 = 16; //координати стелі
 int roofX0 = 0;
@@ -82,7 +88,7 @@ void setup() {
  pinMode(rButton, INPUT_PULLUP);
  OLEDsetup();
  prefs.begin("pingpong", false); // створую папку для зберігання
-  carrots = prefs.getBytes("qMatrix", Q, sizeof(Q));
+
 }
 
 void OLEDsetup(){
@@ -104,61 +110,100 @@ void loop() {
 
 void AI(){
   uploadSave_AI();
+  calculation_AI();
   decision_AI();
   autoSave_AI();
 }
 
 void uploadSave_AI(){
-  if(isStart == 1){
-     prefs.getBytes("qMatrix", Q, sizeof(Q));
-    isStart = 0;
+
+}
+
+void calculation_AI(){
+  int newBx = constrain(ballX0 / 16, 0, bx0 - 1);
+  int newPx = constrain(positionX / 16, 0, px0 - 1);
+  int newBy = constrain((ballY0 - roofY0) / 16, 0, by0 - 1);
+  int newNumL = constrain(complexity - 1, 0, numL0 - 1);
+  if(ballVectorY == 1){
+    newVectorY = 0;
+  } else {
+    newVectorY = 1;
   }
+  int newQ0 = Q0[newBx][newPx][newBy][newNumL][newVectorY];
+  int newQ1 = Q1[newBx][newPx][newBy][newNumL][newVectorY];
+  int newQ2 = Q2[newBx][newPx][newBy][newNumL][newVectorY];
+  float maxNextQ = max(newQ0, max(newQ1, newQ2));
+
+  if(buttonState_AI == 0){
+    Q0[bx][px][by][numL][vectorY] += alpha * (imR + gammaVal * maxNextQ - Q0[bx][px][by][numL][vectorY]);
+    prefs.putBytes("Q0", Q0, sizeof(Q0));
+  } else if(buttonState_AI == 1) {
+    Q1[bx][px][by][numL][vectorY] += alpha * (imR + gammaVal * maxNextQ - Q1[bx][px][by][numL][vectorY]);
+    prefs.putBytes("Q1", Q1, sizeof(Q1));
+  } else {
+    Q2[bx][px][by][numL][vectorY] += alpha * (imR + gammaVal * maxNextQ - Q2[bx][px][by][numL][vectorY]);
+    prefs.putBytes("Q2", Q2, sizeof(Q2));
+  }
+  imR = 0;
 }
 
 void decision_AI(){
-  
-  oldBx = bx;
-  oldPx = px;
-  oldBy = by;
-  oldNumL = numL;
-
   bx = constrain(ballX0 / 16, 0, bx0 - 1);
   px = constrain(positionX / 16, 0, px0 - 1);
   by = constrain((ballY0 - roofY0) / 16, 0, by0 - 1);
   numL = constrain(complexity - 1, 0, numL0 - 1);
-  
-  float q0 = Q[bx][px][by][numL][0];
-  float q1 = Q[bx][px][by][numL][1];
-  float q2 = Q[bx][px][by][numL][2]; 
-  float maxQ = max(q0, max(q1, q2));
-   
-  Q[oldBx][oldPx][oldBy][oldNumL][bestAction] += alpha * (imR + gammaVal * maxQ - Q[oldBx][oldPx][oldBy][oldNumL][bestAction]);
- 
-  carrots += Q[oldBx][oldPx][oldBy][oldNumL][bestAction];
-
-  int perC = random(0, 100); 
-  if(perC <= 15){
-    bestAction = random(0, 3);
+  if(ballVectorY == 1){
+    vectorY = 0;
   } else {
-    bestAction = random(0, 3);
-    if(q0 >= q1 && q0 >= q2){
-      bestAction = 0;
-    }else if(q1 >= q0 && q1 >= q2){
-      bestAction = 1;
-    } else {
-      bestAction = 2;
-    }
+    vectorY = 1;
   }
 
+  float q0 = Q0[bx][px][by][numL][vectorY];
+  float q1 = Q1[bx][px][by][numL][vectorY];
+  float q2 = Q2[bx][px][by][numL][vectorY];
+  float maxQ = max(q2, max(q1, q0));
+  float minQ = min(q2, min(q1, q0));
+  int perC = random(0, 100);
 
-  imR = 0;
-  buttonState_AI = bestAction;
+  if(perC <= 15 && serialSetup0 == 0){   //дає можливість вчитись для ші
+    buttonState_AI = random(0,3);
+  
+  } else {
+    if(maxQ == q0 && maxQ != q1 && maxQ != q2){                  // перевіряє у кого найбільше нначення з трьох рухів 
+    buttonState_AI = 0;
+    } else if(maxQ == q1 && maxQ != q0 && maxQ != q2) {
+    buttonState_AI = 1;
+    } else if(maxQ == q2 && maxQ != q1 && maxQ != q0) {
+    buttonState_AI = 2;
+    } else {                // якщо принаймні 2 значення рівні то число вибириаться на рандом 
+      if(minQ == q0 && minQ != q1){
+        buttonState_AI = random(0, 3);
+        while(buttonState_AI == 0){
+          buttonState_AI = random(0, 3);
+        }
+      } else if(minQ == q1 && minQ != q0) {
+        buttonState_AI = random(0, 3);
+        while(buttonState_AI == 1){
+          buttonState_AI = random(0, 3);
+        }
+      } else if(minQ == q2 && minQ != q0) {
+        buttonState_AI = random(0, 3);
+        while(buttonState_AI == 2){
+          buttonState_AI = random(0, 3);
+        }
+      } else {
+        buttonState_AI = random(0,3);
+      }
+    }
+  }
 }
 
 void autoSave_AI(){
-    prefs.putFloat("carrots", carrots);
-    prefs.putBytes("qMatrix", Q, sizeof(Q));
+  if(ballY0 >= platformY0){
+  
+  }
 }
+
 
 void phisik(){
   platformPhisik();
@@ -206,13 +251,13 @@ void colisionPhisik(){
  if(ballX0 >= platformX0 && ballX0 <= platformX0 + platformW){
  ballColidedWithPlatform0 = 1;
  ballColidedWithPlatform1 = 0;
- imR = 10;
+ imR = 1000;
  lastMTime = millis();
  
  } else {
  ballColidedWithPlatform1 = 1;
  ballColidedWithPlatform0 = 0;
- imR = -10;
+ imR = -1000;
  }
  
  }
@@ -343,18 +388,19 @@ void complexitySetup(){
 
 void gameOverScreen(){
  if(ballColidedWithPlatform1 == 1){
- display.clearDisplay();
- display.setCursor(0, 0);
- display.setTextSize(2);
- display.setTextColor(SSD1306_WHITE);
- display.println(" Game Over");
- display.println("Points:" + String(pointCount));
- display.println("BestS:" + String(prefs.getInt("bestScore")));
- display.setTextSize(1);
- display.println("To restart press both buttons");
- display.display();
- delay(100);
- reset();
+  calculation_AI();
+  display.clearDisplay();
+  display.setCursor(0, 0);
+  display.setTextSize(2);
+  display.setTextColor(SSD1306_WHITE);
+  display.println(" Game Over");
+  display.println("Points:" + String(pointCount));
+  display.println("BestS:" + String(prefs.getInt("bestScore")));
+  display.setTextSize(1);
+  display.println("To restart press both buttons");
+  display.display();
+  delay(100);
+  reset();
  }
 }
 
@@ -369,12 +415,6 @@ void reset(){
 
 void debugMenu() {
   if (millis() - lastSerialTime >= 1000) {
-    Serial.print("Carrots: "); Serial.println(carrots);
-    Serial.print("Points: ");  Serial.println(pointCount);
-    Serial.print("Q[Stay, Left, Right]: ");
-    Serial.print(Q[oldBx][oldPx][oldBy][oldNumL][0]); Serial.print(" | ");
-    Serial.print(Q[oldBx][oldPx][oldBy][oldNumL][1]); Serial.print(" | ");
-    Serial.println(Q[oldBx][oldPx][oldBy][oldNumL][2]);
     lastSerialTime = millis();
   }
 }
