@@ -35,6 +35,7 @@ int serialSetup0 = 0;
 int lenght0;
 int timeOfTick = 0;
 int render_AI = 1;
+String incomingText = "";
 
 //******************************************************************************************************
 // game relevant
@@ -72,6 +73,7 @@ int levelUP2 = 10; // кількість балів які треба набра
 int levelUP3 = 20;
 int levelUP4 = 30;
 int buzzerOn = 0;
+int menuOpened = 0;
 
 unsigned long lastSerialTime = 0;
 unsigned long lastButtonPressedTime = 0;
@@ -459,7 +461,8 @@ void debugMenu() {
     Serial.println(imR);
     Serial.print(("timeOfTick:"));
     Serial.println(timeOfTick);
-
+    Serial.print("point:");
+    Serial.println(pointCount);
     lastSerialTime = millis();
 
   }
@@ -469,7 +472,8 @@ void serialCom() {
  
   if (Serial.available() > 0) {            // Перевіряємо, чи прийшли дані, щоб не гальмувати гру
     String incomingText = Serial.readStringUntil('\n');
-    incomingText.trim();                // Видаляє зайві символи переносу рядка \r 
+    incomingText.trim();                // Видаляє зайві символи переносу рядка \r
+    serialMenu(incomingText); 
     Wipe_All_Memory(incomingText);
     serialSetup(incomingText);
     renderSetup(incomingText);
@@ -520,7 +524,66 @@ void turboModeSetup(String incomingText){
   }
 }
 
+void serialMenu(String incomingText){
+  if(incomingText == "OpenMenu") {
+    int menuOpened1 = 1;
+    menuOpened = 1;
+    while(menuOpened == 1){
+      while(menuOpened1 == 1){
+        Serial.println("----------Serial Menu----------");
+        Serial.println("- To open Statistic, in the terminal print 'S1'");
+        Serial.println("- To open Setings, in the terminal print 'S2'");
+        Serial.println("- To open Exit, in the terminal print 'Exit'");
+        menuOpened1 = 0;
+      }
+      statSetup(incomingText);
+      setSetup(incomingText);
+      exitMenu(incomingText);
+    }
+  }
+}
 
+void statSetup(String incomingText){
+  if(incomingText == "S1") {
+    while(menuOpened == 1){
+      int menuOpened1 = 1;
+      while(menuOpened1 == 1){
+        Serial.println("----------Statistic Menu----------");
+        Serial.println("- To open Exit, in the terminal print 'Exit'");
+        menuOpened1 = 0;
+      }
+      exitMenu(incomingText);
+    }
+  }  
+}
+
+void setSetup(String incomingText){
+  if(incomingText == "S2") {
+    while(menuOpened == 1){
+      int menuOpened1 = 1;
+      while(menuOpened1 == 1){
+      Serial.println("- To open Exit, in the terminal print 'Exit'");
+      menuOpened1 = 0;
+      }
+      exitMenu(incomingText);
+    }
+  }  
+}
+
+void exitMenu(String incomingText){
+  if(incomingText == "Exit") {
+    menuOpened = 0;
+  }
+}
+
+void serialRead() {
+  if (Serial.available() > 0) {
+    incomingText = Serial.readStringUntil('\n');
+    incomingText.trim();
+  } else {
+    incomingText = ""; // Очищаємо, щоб стара команда не спрацювала двічі!
+  }
+}
 void clearALLMemory(){
   prefs.end();         
   nvs_flash_erase();
