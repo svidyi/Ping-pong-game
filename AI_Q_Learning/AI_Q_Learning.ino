@@ -3,10 +3,13 @@
 #include <Adafruit_SSD1306.h>
 #include <Preferences.h>
 #include <nvs_flash.h>
-
+// змінив наніч для павербанку
+int render_AI = 0;   //вдень 1
+int delayTime0 = 1; // частота руху платформи // вдень 5
+int delayTime1 = 10; // частота руху мяча   // вдень 50
 //******************************************************************************************************
 // AI relevant
-int buttonState_AI = 0; // для повороту кнопки: 1 ліворуч, 2 праворуч, 0 нічого
+int buttonState_AI = 0; // для повороту кнопки: 1 ліворуч, 2 праворуч, 0 нічого                                        
 int bx = 4;  // координати 16/1
 int px = 4;
 int by = 2;
@@ -34,7 +37,7 @@ int oldNumL = numL;
 int serialSetup0 = 0;
 int lenght0;
 int timeOfTick = 0;
-int render_AI = 1;
+
 String incomingText = "";
 
 //******************************************************************************************************
@@ -48,8 +51,7 @@ const int lButton = 26;
 const int rButton = 25;
 const int buzzerPin = 18;
 int positionX = 64; //координати центру платформи
-int delayTime0 = 5; // частота руху платформи
-int delayTime1 = 50; // частота руху мяча
+
 int platformVelocity = 3; //швидкість платформи // правильна 2
 int platformX0 = 0; //координати лівого верхнього кута платформи
 int platformY0 = 60;
