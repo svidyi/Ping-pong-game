@@ -3,10 +3,18 @@
 #include <Adafruit_SSD1306.h>
 #include <Preferences.h>
 #include <nvs_flash.h>
+#include <WiFi.h>
+
+
 // змінив наніч для павербанку
-int render_AI = 0;   //вдень 1
-int delayTime0 = 1; // частота руху платформи // вдень 5
-int delayTime1 = 10; // частота руху мяча   // вдень 50
+int render_AI = 1;   //вдень 1
+int delayTime0 = 5; // частота руху платформи // вдень 5
+int delayTime1 = 50; // частота руху мяча   // вдень 50
+int serialSetup0 = 1; /// 0
+//******************************************************************************************************
+//WI FI relevant
+const char* ssid = "WI_FI_Menu";
+const char* password = "123";
 //******************************************************************************************************
 // AI relevant
 int buttonState_AI = 0; // для повороту кнопки: 1 ліворуч, 2 праворуч, 0 нічого                                        
@@ -34,7 +42,7 @@ int oldBx = bx;
 int oldPx = px;
 int oldBy = by;
 int oldNumL = numL;
-int serialSetup0 = 0;
+
 int lenght0;
 int timeOfTick = 0;
 
@@ -76,6 +84,9 @@ int levelUP3 = 20;
 int levelUP4 = 30;
 int buzzerOn = 0;
 int menuOpened = 0;
+float pointPerInterval = 0;
+int gamesPlayed0 = 0;  
+int totalPoints0 = 0;
 
 unsigned long lastSerialTime = 0;
 unsigned long lastButtonPressedTime = 0;
@@ -541,8 +552,17 @@ void printMainMenu() {
   Serial.println("- To Exit, in the terminal print 'Exit'");
   Serial.println("------------------------------------------------");
 }
+void pointPerInterval_AI(){  
+  if(gamesPlayed - gamesPlayed0 >= 100){    
+    pointPerInterval = (totalPoints - totalPoints0) / 100;
+    gamesPlayed0 = gamesPlayed;  
+    totalPoints0 = totalPoints;
+  }
+}
 
 void mainMenu() {
+pointPerInterval_AI();
+
   if (incomingText == "OpenMenu") {
     menuOpened = 1;
     printMainMenu();
@@ -577,6 +597,7 @@ void statSetup() {
     Serial.println("- Best Score: " + String(prefs.getInt("bestScore")));
     Serial.println("- Games Played: " + String(gamesPlayed));
     Serial.println("- Total Points: " + String(totalPoints));
+    Serial.println("- Point Per Interval, 100 games: " + String(pointPerInterval));   
     Serial.println("- Print 'Back' to return or 'Exit' to close");
     Serial.println("-------------------------------------------------");
   }
