@@ -15,6 +15,8 @@ int serialSetup0 = 1; /// 0
 //WI FI relevant
 const char* ssid = "WI_FI_Menu";
 const char* password = "123";
+WiFiServer server(80);
+
 //******************************************************************************************************
 // AI relevant
 int buttonState_AI = 0; // для повороту кнопки: 1 ліворуч, 2 праворуч, 0 нічого                                        
@@ -116,12 +118,26 @@ void setup() {
   prefs.getBytes("Q2", Q2, sizeof(Q2));
   gamesPlayed = prefs.getULong("gamesP", 0);
   totalPoints = prefs.getULong("totalP", 0);
+  WIFIsetup();
 }
 
 void OLEDsetup(){
  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
  display.clearDisplay();
  display.display();
+}
+
+void WIFIsetup(){
+    if (!WiFi.softAP(ssid, password)) {
+    log_e("Soft AP creation failed.");
+    while(1);
+  }
+  IPAddress myIP = WiFi.softAPIP();
+  Serial.print("AP IP address: ");
+  Serial.println(myIP);
+  server.begin();
+
+  Serial.println("Server started");
 }
 
 void loop() {
