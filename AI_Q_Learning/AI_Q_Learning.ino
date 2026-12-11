@@ -13,7 +13,7 @@ int delayTime1 = 50; // частота руху мяча   // вдень 50
 int serialSetup0 = 1; /// 0
 //******************************************************************************************************
 //WI FI relevant
-const char* ssid = "WI_FI_Menu";
+const char* ssid = "WI_FI_Menu";   
 const char* password = "123";
 WiFiServer server(80);
 
@@ -128,7 +128,7 @@ void OLEDsetup(){
 }
 
 void WIFIsetup(){
-    if (!WiFi.softAP(ssid, password)) {
+    if (!WiFi.softAP(ssid)) {
     log_e("Soft AP creation failed.");
     while(1);
   }
@@ -153,6 +153,7 @@ void loop() {
   gameUI();
   debugMenu();
   serialCom();
+  WIFI();
   if(render_AI == 1){
     display.display();
   }
@@ -662,3 +663,18 @@ void clearALLMemory(){
   totalPoints = 0;
 }
 
+void WIFI(){
+  newClient();
+}
+
+void newClient(){
+  WiFiClient client = server.accept(); 
+  if(client){
+    Serial.println("New clinet conected");
+    
+  }
+  if (client.available() > 0) {
+      Serial.println("clinet conected");
+      delay(1000);
+  }
+}
